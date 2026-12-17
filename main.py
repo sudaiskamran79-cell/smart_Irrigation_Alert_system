@@ -1,118 +1,112 @@
-"""
-main.py - run the Smart Irrigation Alert Engine.
+"""main.py - run the project in the console.
 
-  python main.py demo [T05]   full trace of one test case
-  python main.py test         run the 16 test cases
-  python main.py loops        loop-prevention demonstration
-  python main.py data         run all 2,200 dataset scenarios
-  python main.py ask          type your own sensor readings
+python main.py            one example with the full explanation
+python main.py T5         another example (T1 to T14)
+python main.py test       all 14 test cases
+python main.py loop       loop-prevention test
+python main.py compare    2,200 situations: results and forward/backward comparison
 """
 import sys
 from collections import Counter
 
-from engine import BackwardEngine, ForwardEngine, Rule
-from knowledge_base import RULES, check_rules, prepare
-from test_cases import BASE, CASES
-
-TEXT = {"IRRIGATE_NOW": "Start irrigation immediately.", "IRRIGATE": "Irrigate today.",
-        "NO_IRRIGATION": "Do not irrigate.", "DELAY_RAIN": "Wait for the forecast rain.",
-        "HOLD_RAIN": "Keep the pump off while it rains.", "DELAY_WIND": "Wait until the wind drops.",
-        "CHECK_SENSORS": "Inspect the soil probes before irrigating.",
-        "CHECK_TANK": "Check the tank by hand before starting the pump.",
-        "WATER_SHORTAGE": "Refill the tank urgently: the crop needs water."}
+import engine
+from data import load_situations
+from engine import backward, forward, why_not
+from rules import COLOUR, RULES, prepare
 
 
-def alert(reading, full=True):
-    engine = ForwardEngine(RULES)
-    facts = engine.run(prepare(reading))
-    if full:
-        print("INPUT  ", {k: v for k, v in reading.items()})
-        print("\nRULE FIRING TRACE (cycle | conflict set | selected -> new fact)")
-        for cycle, conflict, rule, value in engine.trace:
-            print(f" {cycle:>2} | {', '.join(conflict)} | {rule.id} -> {rule.conclusion[0]} = {value}")
-    print(f"\n[{facts['alert']}] {facts['decision']}: {TEXT[facts['decision']]}"
-          + (f" Dose: {facts['dose']}." if "dose" in facts else ""))
-    if full:
-        print("\nWHY?")
-        print("\n".join("  " + x for x in engine.why("decision")))
-        other = "NO_IRRIGATION" if facts["decision"].startswith("IRRIGATE") else "IRRIGATE"
-        print(f"\nWHY NOT {other}?")
-        print("\n".join("  " + x for x in engine.why_not("decision", other)))
-        if engine.defeated:
-            print("\nMATCHED BUT BLOCKED (slot already filled):",
-                  ", ".join(f"{r.id} by {by}" for r, by in engine.defeated))
-    return facts
+def reading(crop="maize", soil=40, temp=27, rain=0, tank=80):
+    return {"crop": crop, "soil_moisture": soil, "temperature": temp,
+            "rain_forecast": rain, "tank_level": tank}
 
 
-def demo(case_id="T05"):
-    _, title, reading, *_ = next(c for c in CASES if c[0] == case_id)
-    print(f"=== {case_id}: {title} ===")
-    alert(reading)
-    back = BackwardEngine(RULES)
-    answer = back.ask("decision", prepare(reading))
+TESTS = [   # number, description, reading, expected decision
+    ("T1", "Dry soil, water available", reading(), "IRRIGATE TODAY"),
+    ("T2", "Moist soil", reading(soil=70), "DO NOT IRRIGATE"),
+    ("T3", "Very dry soil", reading(soil=12), "IRRIGATE NOW"),
+    ("T4", "Dry soil, rain expected", reading(rain=20), "WAIT FOR RAIN"),
+    ("T5", "Very dry soil, rain expected", reading(soil=12, rain=20), "IRRIGATE NOW"),
+    ("T6", "Dry soil, very hot day", reading(temp=39), "IRRIGATE NOW"),
+    ("T7", "Dry soil, empty tank", reading(tank=5), "REFILL TANK"),
+    ("T8", "Moist soil, empty tank", reading(soil=70, tank=5), "DO NOT IRRIGATE"),
+    ("T9", "Soil reading missing", reading(soil=None), "CHECK SENSOR"),
+    ("T10", "Soil reading impossible (140 %)", reading(soil=140), "CHECK SENSOR"),
+    ("T11", "Tank reading missing", reading(tank=None), "CHECK TANK"),
+    ("T12", "Temperature and rain missing", reading(temp=None, rain=None), "IRRIGATE TODAY"),
+    ("T13", "Thirsty crop (rice) at 55 %", reading(crop="rice", soil=55), "IRRIGATE TODAY"),
+    ("T14", "Hardy crop (cotton) at 40 %", reading(crop="cotton", soil=40), "DO NOT IRRIGATE"),
+]
+
+
+def example(number="T5"):
+    _, title, values, _ = next(t for t in TESTS if t[0] == number)
+    print(f"EXAMPLE {number}: {title}\nReadings: {values}")
+    facts, trace = forward(RULES, prepare(values))
+    print("\nFORWARD CHAINING")
+    for step, t in enumerate(trace, 1):
+        r = t["rule"]
+        print(f"Step {step}: matching {', '.join(t['matching'])}")
+        print(f"        {r['id']} fires: {r['then'][0]} = {r['then'][1]}, because {r['why']}")
+    print(f"\nALERT [{COLOUR[facts['decision']]}]: {facts['decision']}")
+    print("\nWHY NOT ANOTHER DECISION?")
+    for other in COLOUR:
+        if other != facts["decision"]:
+            print(f"{other}: " + "; ".join(why_not(RULES, facts, "decision", other)))
+    log = []
+    answer = backward(RULES, "decision", prepare(values), log)
     print("\nBACKWARD CHAINING for the goal 'decision'")
-    print("\n".join("  " + x for x in back.log))
-    print(f"  answer: {answer}, failed rules (backtracks): {back.backtracks}")
+    print("\n".join(log))
+    print("Answer:", answer)
 
 
-def run_tests():
+def test():
     passed = 0
-    print(f"{'ID':4} {'Scenario':44} {'Decision':15} {'Dose':8} {'Alert':7} Result")
-    for cid, title, reading, *expected in CASES:
-        facts = ForwardEngine(RULES).run(prepare(reading))
-        got = [facts.get("decision"), facts.get("dose"), facts.get("alert")]
-        same = BackwardEngine(RULES).ask("decision", prepare(reading)) == got[0]
-        ok = got == expected and same
+    for number, title, values, expected in TESTS:
+        result = forward(RULES, prepare(values))[0]["decision"]
+        check = backward(RULES, "decision", prepare(values), [])
+        ok = result == expected == check
         passed += ok
-        print(f"{cid:4} {title:44} {got[0]:15} {str(got[1] or '-'):8} {got[2]:7} {'PASS' if ok else 'FAIL'}")
-    print(f"{passed}/{len(CASES)} test cases passed (forward and backward agree)")
-    return passed == len(CASES)
+        print(f"{number:4}{title:34}{result:17}{'PASS' if ok else 'FAIL'}")
+    print(f"{passed} of {len(TESTS)} tests passed")
 
 
-def loops():
-    rules = [Rule("L1", "demo", 1, (("a", "==", 1),), ("b", 1), "b follows from a"),
-             Rule("L2", "demo", 1, (("b", "==", 1),), ("a", 1), "a follows from b"),
-             Rule("L3", "demo", 1, (("c", "==", 1),), ("a", 1), "a follows from c")]
-    print("Circular rules: L1: a->b, L2: b->a, L3: c->a")
-    back = BackwardEngine(rules)
-    for given in ({}, {"c": 1}):
-        fwd = ForwardEngine(rules)
-        fwd.run(given)
-        print(f"\nGiven {given}")
-        print("  forward  fired:", [t[2].id for t in fwd.trace], "then stopped")
-        print("  backward b =", back.ask("b", given))
-        print("\n".join("    " + x for x in back.log))
+def loop():
+    circle = [{"id": "L1", "priority": 1, "if": [("a", "is", 1)], "then": ("b", 1)},
+              {"id": "L2", "priority": 1, "if": [("b", "is", 1)], "then": ("a", 1)}]
+    print("Circular rules: L1: IF a THEN b,  L2: IF b THEN a")
+    facts, trace = forward(circle, {"a": 1})
+    print("Forward, a is known:   fired", [t["rule"]["id"] for t in trace], "and stopped")
+    log = []
+    print("Backward, nothing known: b =", backward(circle, "b", {}, log))
+    print("\n".join("   " + line for line in log))
 
 
-def run_data():
-    from data_prep import build, load
-    build()
-    count = Counter(ForwardEngine(RULES).run(prepare(r))["decision"] for r in load())
-    for name, n in count.most_common():
-        print(f"{name:15} {n:5}  {100 * n / sum(count.values()):5.1f} %")
-
-
-def ask_user():
-    print("Press Enter to leave a reading unknown.")
-    reading = {}
-    for key, example in BASE.items():
-        raw = input(f"{key} (e.g. {example}): ").strip()
-        try:
-            reading[key] = (None if not raw else raw.lower() if key == "crop" else
-                            raw.lower() in ("true", "yes", "y", "1") if key == "raining_now"
-                            else float(raw))
-        except ValueError:
-            print("  not a number - stored as unknown")
-            reading[key] = None
-    alert(reading)
+def compare():
+    situations = [prepare(s) for s in load_situations()]
+    engine.checks = 0
+    results = [forward(RULES, s)[0]["decision"] for s in situations]
+    forward_checks = engine.checks
+    engine.checks = 0
+    answers = [backward(RULES, "decision", dict(s), []) for s in situations]
+    backward_checks = engine.checks
+    print(f"DECISIONS FOR {len(situations)} SITUATIONS")
+    for name, count in Counter(results).most_common():
+        print(f"{name:17}{count:5}{100 * count / len(situations):7.1f} %")
+    same = sum(a == b for a, b in zip(results, answers))
+    print(f"\nForward and backward agree: {same} of {len(situations)}")
+    print(f"Conditions tested per situation: forward {forward_checks / len(situations):.1f}, "
+          f"backward {backward_checks / len(situations):.1f}")
+    upside_down = RULES[::-1]
+    print("\nRULE LIST TURNED UPSIDE DOWN")
+    for use in (True, False):
+        changed = sum(forward(upside_down, s, use)[0].get("decision") != r
+                      for s, r in zip(situations, results))
+        print(f"{'With' if use else 'Without'} priorities: {changed} decisions changed")
 
 
 if __name__ == "__main__":
-    check_rules()
-    command = sys.argv[1] if len(sys.argv) > 1 else "demo"
-    if command == "demo":
-        demo(*sys.argv[2:3])
-    elif command in ("test", "loops", "data", "ask"):
-        {"test": run_tests, "loops": loops, "data": run_data, "ask": ask_user}[command]()
+    command = sys.argv[1] if len(sys.argv) > 1 else "T5"
+    if command in ("test", "loop", "compare"):
+        {"test": test, "loop": loop, "compare": compare}[command]()
     else:
-        print(__doc__)
+        example(command.upper())

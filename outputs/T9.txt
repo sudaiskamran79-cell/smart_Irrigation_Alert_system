@@ -1,0 +1,25 @@
+EXAMPLE T9: Soil reading missing
+Readings: {'crop': 'maize', 'soil_moisture': None, 'temperature': 27, 'rain_forecast': 0, 'tank_level': 80}
+
+FORWARD CHAINING
+Step 1: matching R1, R10
+        R1 fires: soil = UNKNOWN, because the soil sensor gives no usable reading
+Step 2: matching R10, R15
+        R10 fires: tank = OK, because there is water in the tank
+Step 3: matching R15
+        R15 fires: decision = CHECK SENSOR, because we cannot decide without a soil reading
+
+ALERT [ORANGE]: CHECK SENSOR
+
+WHY NOT ANOTHER DECISION?
+IRRIGATE NOW: R18 needs: need is URGENT, but need = no data
+REFILL TANK: R16 needs: need is not NONE, but need = no data; R16 needs: tank is EMPTY, but tank = OK
+IRRIGATE TODAY: R20 needs: need is NORMAL, but need = no data
+CHECK TANK: R17 needs: need is not NONE, but need = no data; R17 needs: tank is UNKNOWN, but tank = OK
+WAIT FOR RAIN: R19 needs: need is NORMAL, but need = no data; R19 needs: rain is EXPECTED, but rain = no data
+DO NOT IRRIGATE: R21 needs: need is NONE, but need = no data
+
+BACKWARD CHAINING for the goal 'decision'
+R1 works: soil = UNKNOWN
+R15 works: decision = CHECK SENSOR
+Answer: CHECK SENSOR

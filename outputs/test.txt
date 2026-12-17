@@ -1,0 +1,15 @@
+T1  Dry soil, water available         IRRIGATE TODAY   PASS
+T2  Moist soil                        DO NOT IRRIGATE  PASS
+T3  Very dry soil                     IRRIGATE NOW     PASS
+T4  Dry soil, rain expected           WAIT FOR RAIN    PASS
+T5  Very dry soil, rain expected      IRRIGATE NOW     PASS
+T6  Dry soil, very hot day            IRRIGATE NOW     PASS
+T7  Dry soil, empty tank              REFILL TANK      PASS
+T8  Moist soil, empty tank            DO NOT IRRIGATE  PASS
+T9  Soil reading missing              CHECK SENSOR     PASS
+T10 Soil reading impossible (140 %)   CHECK SENSOR     PASS
+T11 Tank reading missing              CHECK TANK       PASS
+T12 Temperature and rain missing      IRRIGATE TODAY   PASS
+T13 Thirsty crop (rice) at 55 %       IRRIGATE TODAY   PASS
+T14 Hardy crop (cotton) at 40 %       DO NOT IRRIGATE  PASS
+14 of 14 tests passed

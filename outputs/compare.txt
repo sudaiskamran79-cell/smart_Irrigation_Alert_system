@@ -1,0 +1,15 @@
+DECISIONS FOR 2200 SITUATIONS
+DO NOT IRRIGATE   1040   47.3 %
+IRRIGATE TODAY     455   20.7 %
+IRRIGATE NOW       332   15.1 %
+CHECK SENSOR       113    5.1 %
+REFILL TANK        107    4.9 %
+WAIT FOR RAIN      102    4.6 %
+CHECK TANK          51    2.3 %
+
+Forward and backward agree: 2200 of 2200
+Conditions tested per situation: forward 62.7, backward 18.9
+
+RULE LIST TURNED UPSIDE DOWN
+With priorities: 0 decisions changed
+Without priorities: 993 decisions changed

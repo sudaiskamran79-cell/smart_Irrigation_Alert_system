@@ -1,0 +1,6 @@
+Circular rules: L1: IF a THEN b,  L2: IF b THEN a
+Forward, a is known:   fired ['L1'] and stopped
+Backward, nothing known: b = None
+   LOOP found at 'b', stop this path
+   L2 fails, go back and try the next rule
+   L1 fails, go back and try the next rule

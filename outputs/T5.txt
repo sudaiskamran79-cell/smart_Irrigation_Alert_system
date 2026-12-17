@@ -1,0 +1,37 @@
+EXAMPLE T5: Very dry soil, rain expected
+Readings: {'crop': 'maize', 'soil_moisture': 12, 'temperature': 27, 'rain_forecast': 20, 'tank_level': 80}
+
+FORWARD CHAINING
+Step 1: matching R2, R4, R7, R10
+        R2 fires: soil = VERY_DRY, because soil moisture is below 20 %
+Step 2: matching R7, R10, R11
+        R7 fires: rain = EXPECTED, because 10 mm of rain or more is expected in 24 hours
+Step 3: matching R10, R11
+        R10 fires: tank = OK, because there is water in the tank
+Step 4: matching R11
+        R11 fires: need = URGENT, because very dry soil harms the crop quickly
+Step 5: matching R18
+        R18 fires: decision = IRRIGATE NOW, because the crop cannot wait
+
+ALERT [RED]: IRRIGATE NOW
+
+WHY NOT ANOTHER DECISION?
+REFILL TANK: R16 needs: tank is EMPTY, but tank = OK
+IRRIGATE TODAY: R20 needs: need is NORMAL, but need = URGENT
+CHECK SENSOR: R15 needs: soil is UNKNOWN, but soil = VERY_DRY
+CHECK TANK: R17 needs: tank is UNKNOWN, but tank = OK
+WAIT FOR RAIN: R19 needs: need is NORMAL, but need = URGENT
+DO NOT IRRIGATE: R21 needs: need is NONE, but need = URGENT
+
+BACKWARD CHAINING for the goal 'decision'
+R1 fails, go back and try the next rule
+R2 works: soil = VERY_DRY
+R15 fails, go back and try the next rule
+R11 works: need = URGENT
+R8 fails, go back and try the next rule
+R9 fails, go back and try the next rule
+R10 works: tank = OK
+R16 fails, go back and try the next rule
+R17 fails, go back and try the next rule
+R18 works: decision = IRRIGATE NOW
+Answer: IRRIGATE NOW
